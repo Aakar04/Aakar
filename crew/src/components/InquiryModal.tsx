@@ -1,10 +1,9 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import emailjs from "@emailjs/browser";
 import {
-  buildInquiryMailto,
   INQUIRY_BUDGETS,
-  INQUIRY_RECIPIENT,
   INQUIRY_SERVICES,
   INQUIRY_SOURCES,
   INQUIRY_TIMELINES,
@@ -40,7 +39,9 @@ const INITIAL_FORM: InquiryPayload = {
   source: "",
 };
 
-const MAILTO_MESSAGE = `Your default email application has been opened with your inquiry details pre-filled for ${INQUIRY_RECIPIENT}. Please review the message and click Send in your email app.`;
+const EMAILJS_SERVICE_ID = process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID;
+const EMAILJS_TEMPLATE_ID = process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID;
+const EMAILJS_PUBLIC_KEY = process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY;
 
 export function InquiryProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -60,7 +61,8 @@ function InquiryDialog({ onClose }: { onClose: () => void }) {
   const [form, setForm] = useState<InquiryPayload>(INITIAL_FORM);
   const [errors, setErrors] = useState<InquiryErrors>({});
   const [submitError, setSubmitError] = useState("");
-  const [mailtoHref, setMailtoHref] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const firstInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -94,8 +96,9 @@ function InquiryDialog({ onClose }: { onClose: () => void }) {
     if (submitError) setSubmitError("");
   };
 
-  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting) return;
 
     const trimmed: InquiryPayload = {
       fullName: form.fullName.trim(),
@@ -119,10 +122,45 @@ function InquiryDialog({ onClose }: { onClose: () => void }) {
 
     setSubmitError("");
     setErrors({});
+    if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID || !EMAILJS_PUBLIC_KEY) {
+      setSubmitError("This form is not configured yet. Please try again later or contact us directly.");
+      return;
+    }
 
-    const href = buildInquiryMailto(trimmed);
-    setMailtoHref(href);
-    window.location.href = href;
+    setSubmitting(true);
+    try {
+      const submittedAt = new Intl.DateTimeFormat("en-IN", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Asia/Kolkata",
+      }).format(new Date());
+      await emailjs.send(
+        EMAILJS_SERVICE_ID,
+        EMAILJS_TEMPLATE_ID,
+        {
+          to_email: "aakarrr04@gmail.com",
+          subject: "New Project Inquiry – AAKAR Website",
+          full_name: trimmed.fullName,
+          email: trimmed.email,
+          phone: trimmed.phone,
+          company: trimmed.company || "Not provided",
+          website: trimmed.website || "Not provided",
+          service: trimmed.service,
+          description: trimmed.description,
+          budget: trimmed.budget,
+          timeline: trimmed.timeline,
+          source: trimmed.source || "Not specified",
+          submission_date: submittedAt,
+        },
+        { publicKey: EMAILJS_PUBLIC_KEY },
+      );
+      setForm(INITIAL_FORM);
+      setSubmitted(true);
+    } catch {
+      setSubmitError("We couldn’t send your inquiry right now. Please try again in a moment.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -160,20 +198,17 @@ function InquiryDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        {mailtoHref ? (
+        {submitted ? (
           <div className="inq-success" role="status" aria-live="polite">
-            <span className="inq-ok-badge">Email Draft Ready</span>
-            <p>{MAILTO_MESSAGE}</p>
+            <span className="inq-ok-badge">Inquiry Sent</span>
+            <p>Thank you for reaching out. Your project inquiry has been sent to AAKAR, and we’ll be in touch soon.</p>
             <div className="inq-success-actions">
-              <a className="inq-reset" href={mailtoHref}>
-                Open email app again
-              </a>
               <button
                 type="button"
                 className="inq-reset"
-                onClick={() => setMailtoHref("")}
+                onClick={() => setSubmitted(false)}
               >
-                Edit details
+                Send another inquiry
               </button>
               <button type="button" className="btn" onClick={onClose}>
                 Back to website →
@@ -395,8 +430,8 @@ function InquiryDialog({ onClose }: { onClose: () => void }) {
               <p className="inq-privacy">
                 Your details are used only to respond to your inquiry.
               </p>
-              <button type="submit" className="btn inq-submit">
-                Submit Inquiry →
+              <button type="submit" className="btn inq-submit" disabled={submitting}>
+                {submitting ? "Sending…" : "Submit Inquiry →"}
               </button>
             </div>
           </form>

@@ -15,8 +15,6 @@ export function Contact({ num }: { num?: string }) {
 
   useSceneBuild(root, { label: "Contact", layers: 32, count: 6, every: 0.04, fillEvery: 0.08 });
 
-  const mailHref = `mailto:${CONTACT.email}?subject=${encodeURIComponent("Starting a conversation with AAKAR")}`;
-
   return (
     <footer className="contact" id="contact" ref={root} data-scene="" aria-label="Contact">
       <div className="ct-head">
@@ -83,15 +81,14 @@ export function Contact({ num }: { num?: string }) {
             <span className="mono-label">Email</span>
           </div>
 
-          <a className="ct-val" href={`mailto:${CONTACT.email}`}>
+          <span className="ct-val">
             {CONTACT.email}
-          </a>
+          </span>
 
-          <a className="ct-action" href={mailHref}>
+          <div className="ct-action">
             <MailIcon />
-            <span>Send an Email</span>
-            <i aria-hidden="true">↗</i>
-          </a>
+            <span>Email address</span>
+          </div>
         </article>
 
         <article className="ct-card" data-b="fade" data-label="Instagram">
